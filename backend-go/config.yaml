@@ -1,0 +1,17 @@
+server:
+  port: 8080
+  mode: debug
+
+metrics:
+  collect_interval: 5  # 秒
+  retention_days: 7
+
+alerts:
+  check_interval: 10  # 秒
+  cpu_threshold: 80.0  # 百分比
+  memory_threshold: 85.0  # 百分比
+  disk_threshold: 90.0  # 百分比
+
+websocket:
+  read_buffer_size: 1024
+  write_buffer_size: 1024
