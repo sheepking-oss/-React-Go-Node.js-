@@ -77,22 +77,83 @@ type ProcessInfo struct {
 	Created time.Time `json:"created,omitempty"`
 }
 
+type AlertStatus string
+
+const (
+	AlertStatusPending    AlertStatus = "pending"
+	AlertStatusFiring     AlertStatus = "firing"
+	AlertStatusOngoing    AlertStatus = "ongoing"
+	AlertStatusResolved   AlertStatus = "resolved"
+	AlertStatusSuppressed AlertStatus = "suppressed"
+)
+
 type Alert struct {
-	ID          string        `json:"id"`
-	HostID      string        `json:"host_id"`
-	Hostname    string        `json:"hostname"`
-	Type        AlertType     `json:"type"`
-	Level       AlertLevel    `json:"level"`
-	Status      AlertStatus   `json:"status"`
-	Message     string        `json:"message"`
-	Value       float64       `json:"value"`
-	Threshold   float64       `json:"threshold"`
-	CreatedAt   time.Time     `json:"created_at"`
-	ResolvedAt  *time.Time    `json:"resolved_at,omitempty"`
-	Duration    time.Duration `json:"duration,omitempty"`
-	Acknowledged bool         `json:"acknowledged"`
-	AcknowledgedBy string     `json:"acknowledged_by,omitempty"`
-	Tags        map[string]string `json:"tags,omitempty"`
+	ID              string            `json:"id"`
+	HostID          string            `json:"host_id"`
+	Hostname        string            `json:"hostname"`
+	Type            AlertType         `json:"type"`
+	Level           AlertLevel        `json:"level"`
+	Status          AlertStatus       `json:"status"`
+	Message         string            `json:"message"`
+	Value           float64           `json:"value"`
+	PeakValue       float64           `json:"peak_value"`
+	AvgValue        float64           `json:"avg_value"`
+	Threshold       float64           `json:"threshold"`
+	RuleID          string            `json:"rule_id"`
+	CreatedAt       time.Time         `json:"created_at"`
+	FiredAt         *time.Time        `json:"fired_at,omitempty"`
+	OngoingAt       *time.Time        `json:"ongoing_at,omitempty"`
+	ResolvedAt      *time.Time        `json:"resolved_at,omitempty"`
+	LastUpdateAt    time.Time         `json:"last_update_at"`
+	Duration        time.Duration     `json:"duration,omitempty"`
+	Count           int               `json:"count"`
+	ConsecutiveHits int               `json:"consecutive_hits"`
+	SuppressedBy    string            `json:"suppressed_by,omitempty"`
+	Acknowledged    bool              `json:"acknowledged"`
+	AcknowledgedBy  string            `json:"acknowledged_by,omitempty"`
+	AcknowledgedAt  *time.Time        `json:"acknowledged_at,omitempty"`
+	Tags            map[string]string `json:"tags,omitempty"`
+	History         []AlertSnapshot   `json:"history,omitempty"`
+}
+
+type AlertSnapshot struct {
+	Timestamp time.Time `json:"timestamp"`
+	Value     float64   `json:"value"`
+	Status    AlertStatus `json:"status"`
+}
+
+type AlertEvent struct {
+	AlertID   string        `json:"alert_id"`
+	HostID    string        `json:"host_id"`
+	Type      AlertType     `json:"type"`
+	Level     AlertLevel    `json:"level"`
+	EventType AlertEventType `json:"event_type"`
+	Timestamp time.Time     `json:"timestamp"`
+	Alert     *Alert        `json:"alert,omitempty"`
+}
+
+type AlertEventType string
+
+const (
+	AlertEventCreate   AlertEventType = "create"
+	AlertEventFire     AlertEventType = "fire"
+	AlertEventOngoing  AlertEventType = "ongoing"
+	AlertEventUpdate   AlertEventType = "update"
+	AlertEventSuppress AlertEventType = "suppress"
+	AlertEventResolve  AlertEventType = "resolve"
+)
+
+type SuppressionRule struct {
+	ID           string       `json:"id"`
+	Name         string       `json:"name"`
+	SourceType   AlertType    `json:"source_type"`
+	SourceLevel  AlertLevel   `json:"source_level"`
+	TargetType   AlertType    `json:"target_type"`
+	TargetLevel  AlertLevel   `json:"target_level"`
+	SameMetric   bool         `json:"same_metric"`
+	SameHost     bool         `json:"same_host"`
+	Enabled      bool         `json:"enabled"`
+	Description  string       `json:"description,omitempty"`
 }
 
 type AlertType string
@@ -114,24 +175,21 @@ const (
 	AlertLevelCritical AlertLevel = "critical"
 )
 
-type AlertStatus string
-
-const (
-	AlertStatusActive    AlertStatus = "active"
-	AlertStatusResolved  AlertStatus = "resolved"
-	AlertStatusSuppressed AlertStatus = "suppressed"
-)
-
 type AlertRule struct {
-	ID          string       `json:"id"`
-	Name        string       `json:"name"`
-	Type        AlertType    `json:"type"`
-	Level       AlertLevel   `json:"level"`
-	Threshold   float64      `json:"threshold"`
-	Duration    time.Duration `json:"duration"`
-	Enabled     bool         `json:"enabled"`
-	Expression  string       `json:"expression,omitempty"`
-	Description string       `json:"description,omitempty"`
+	ID               string             `json:"id"`
+	Name             string             `json:"name"`
+	Type             AlertType          `json:"type"`
+	Level            AlertLevel         `json:"level"`
+	Threshold        float64            `json:"threshold"`
+	Duration         time.Duration      `json:"duration"`
+	Enabled          bool               `json:"enabled"`
+	Expression       string             `json:"expression,omitempty"`
+	Description      string             `json:"description,omitempty"`
+	SuppressLower    bool               `json:"suppress_lower"`
+	AutoAcknowledge  bool               `json:"auto_acknowledge"`
+	NotificationType string             `json:"notification_type,omitempty"`
+	Labels           map[string]string  `json:"labels,omitempty"`
+	Annotations      map[string]string  `json:"annotations,omitempty"`
 }
 
 type WebSocketMessage struct {
