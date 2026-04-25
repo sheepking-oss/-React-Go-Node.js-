@@ -109,13 +109,28 @@ class DataCache {
 
     for (const [id, entry] of this.alerts) {
       if (now - entry.timestamp <= this.ttl) {
-        if (entry.data.status === 'active') {
-          activeAlerts.push(entry.data);
+        const status = entry.data.status;
+        if (status === 'active' || status === 'firing' || status === 'ongoing' || status === 'pending') {
+          if (status !== 'suppressed') {
+            activeAlerts.push(entry.data);
+          }
         }
       } else {
         this.alerts.delete(id);
       }
     }
+
+    activeAlerts.sort((a, b) => {
+      const levelPriority = {
+        critical: 3,
+        warning: 2,
+        info: 1,
+      };
+      if (levelPriority[a.level] !== levelPriority[b.level]) {
+        return levelPriority[b.level] - levelPriority[a.level];
+      }
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
 
     return activeAlerts;
   }

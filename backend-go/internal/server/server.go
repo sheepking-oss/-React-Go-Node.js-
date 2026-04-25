@@ -160,20 +160,43 @@ func (s *Server) processMetrics() {
 				s.wsManager.Broadcast(statusMsg)
 			}
 
-		case alert := <-s.alertManager.GetAlertChan():
-			var msgType models.MessageType
-			if alert.Status == models.AlertStatusActive {
-				msgType = models.MessageTypeAlert
-			} else {
-				msgType = models.MessageTypeAlertResolve
-			}
-
-			alertMsg := models.WebSocketMessage{
-				Type:    msgType,
-				Payload: alert,
-			}
-			s.wsManager.Broadcast(alertMsg)
+		case event := <-s.alertManager.GetAlertChan():
+			s.handleAlertEvent(event)
 		}
+	}
+}
+
+func (s *Server) handleAlertEvent(event models.AlertEvent) {
+	log.Printf("Alert Event: %s - %s/%s (Type: %s)",
+		event.EventType, event.Type, event.Level, event.AlertID)
+
+	switch event.EventType {
+	case models.AlertEventFire, models.AlertEventOngoing:
+		alertMsg := models.WebSocketMessage{
+			Type:    models.MessageTypeAlert,
+			Payload: event.Alert,
+		}
+		s.wsManager.Broadcast(alertMsg)
+
+	case models.AlertEventResolve:
+		alertMsg := models.WebSocketMessage{
+			Type:    models.MessageTypeAlertResolve,
+			Payload: event.Alert,
+		}
+		s.wsManager.Broadcast(alertMsg)
+
+	case models.AlertEventUpdate:
+		alertMsg := models.WebSocketMessage{
+			Type:    models.MessageTypeAlert,
+			Payload: event.Alert,
+		}
+		s.wsManager.Broadcast(alertMsg)
+
+	case models.AlertEventSuppress:
+		log.Printf("Alert suppressed: %s by %s", event.AlertID, event.Alert.SuppressedBy)
+
+	case models.AlertEventCreate:
+		log.Printf("Alert created: %s", event.AlertID)
 	}
 }
 
