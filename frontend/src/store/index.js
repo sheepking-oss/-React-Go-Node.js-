@@ -1,5 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import dayjs from 'dayjs';
+
+const TIME_RANGE_OPTIONS = [
+  { value: '15m', label: '15分钟', minutes: 15 },
+  { value: '1h', label: '1小时', minutes: 60 },
+  { value: '3h', label: '3小时', minutes: 180 },
+  { value: '6h', label: '6小时', minutes: 360 },
+  { value: '24h', label: '24小时', minutes: 1440 },
+];
 
 const useStore = create(
   persist(
@@ -21,6 +30,11 @@ const useStore = create(
       wsLastError: null,
       notificationEnabled: true,
       notificationSound: true,
+      timeRangeOptions: TIME_RANGE_OPTIONS,
+      loading: false,
+      loadingProgress: 0,
+      dataLoadingStates: {},
+      lastLoadedAt: null,
       setHosts: (hosts) => set({ hosts }),
       setHostCounts: (hostCounts) => set({ hostCounts }),
       updateHost: (hostId, updates) => set((state) => {
@@ -110,6 +124,78 @@ const useStore = create(
       getLatestMetrics: (hostId) => {
         const metrics = get().getHostMetrics(hostId);
         return metrics.length > 0 ? metrics[metrics.length - 1] : null;
+      },
+      getTimeRangeMinutes: () => {
+        const { selectedTimeRange, timeRangeOptions } = get();
+        const option = timeRangeOptions.find(o => o.value === selectedTimeRange);
+        return option ? option.minutes : 60;
+      },
+      getTimeRangeBounds: () => {
+        const minutes = get().getTimeRangeMinutes();
+        const end = dayjs();
+        const start = end.subtract(minutes, 'minute');
+        return {
+          start: start.toISOString(),
+          end: end.toISOString(),
+          startUnix: start.unix(),
+          endUnix: end.unix(),
+        };
+      },
+      changeTimeRange: (range) => {
+        const option = get().timeRangeOptions.find(o => o.value === range);
+        if (option) {
+          set({
+            selectedTimeRange: range,
+            loading: true,
+            loadingProgress: 0,
+            dataLoadingStates: {},
+          });
+          return true;
+        }
+        return false;
+      },
+      setDataLoading: (module, loading) => {
+        set((state) => {
+          const newStates = { ...state.dataLoadingStates, [module]: loading };
+          const allModules = Object.keys(newStates);
+          const loadingModules = allModules.filter(m => newStates[m]);
+          const progress = allModules.length > 0
+            ? Math.round((1 - loadingModules.length / allModules.length) * 100)
+            : 0;
+          const isLoading = loadingModules.length > 0;
+          return {
+            dataLoadingStates: newStates,
+            loadingProgress: progress,
+            loading: isLoading,
+          };
+        });
+      },
+      registerDataModules: (modules) => {
+        set((state) => {
+          const newStates = {};
+          modules.forEach(m => {
+            newStates[m] = state.dataLoadingStates[m] || false;
+          });
+          return {
+            dataLoadingStates: newStates,
+          };
+        });
+      },
+      setAllDataLoaded: () => {
+        const states = {};
+        Object.keys(get().dataLoadingStates).forEach(m => {
+          states[m] = false;
+        });
+        set({
+          dataLoadingStates: states,
+          loading: false,
+          loadingProgress: 100,
+          lastLoadedAt: dayjs().toISOString(),
+        });
+      },
+      isAnyDataLoading: () => {
+        const { dataLoadingStates } = get();
+        return Object.values(dataLoadingStates).some(loading => loading);
       },
     }),
     {

@@ -7,23 +7,52 @@ import {
   MemoryStick,
   HardDrive,
   Activity,
-  Clock,
   Tag,
   Layers,
   RefreshCw,
 } from 'lucide-react';
 import useStore from '../../store';
 import MetricChart from '../../components/MetricChart';
-import socketService from '../../services/socket';
+import TimeRangeSelector from '../../components/TimeRangeSelector';
 import dayjs from 'dayjs';
 import clsx from 'clsx';
+
+const DATA_MODULES = [
+  'hostDetail:cpu',
+  'hostDetail:memory',
+  'hostDetail:disk',
+  'hostDetail:stats',
+  'hostDetail:processes',
+];
 
 function HostDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { hosts, getHostMetrics, getLatestMetrics } = useStore();
-  const [timeRange, setTimeRange] = useState('1h');
+  const {
+    hosts,
+    getHostMetrics,
+    getLatestMetrics,
+    selectedTimeRange,
+    registerDataModules,
+    setDataLoading,
+    loading,
+  } = useStore();
   const [activeTab, setActiveTab] = useState('overview');
+
+  useEffect(() => {
+    registerDataModules(DATA_MODULES);
+  }, [registerDataModules]);
+
+  useEffect(() => {
+    if (loading) {
+      DATA_MODULES.forEach(m => setDataLoading(m, true));
+      const timer = setTimeout(() => {
+        setDataLoading('hostDetail:stats', false);
+        setDataLoading('hostDetail:processes', false);
+      }, 200);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, selectedTimeRange, setDataLoading]);
 
   const host = useMemo(() => hosts.find(h => h.id === id), [hosts, id]);
   const metricsHistory = useMemo(() => getHostMetrics(id), [id, getHostMetrics]);
@@ -37,14 +66,6 @@ function HostDetail() {
   };
 
   const status = statusConfig[host?.status] || statusConfig.unknown;
-
-  const timeRangeOptions = [
-    { value: '15m', label: '15分钟' },
-    { value: '1h', label: '1小时' },
-    { value: '3h', label: '3小时' },
-    { value: '6h', label: '6小时' },
-    { value: '24h', label: '24小时' },
-  ];
 
   const tabOptions = [
     { value: 'overview', label: '概览' },
@@ -250,37 +271,39 @@ function HostDetail() {
             <Activity className="w-5 h-5 text-primary-600" />
             <h3 className="font-semibold text-gray-900">实时指标图表</h3>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-500">时间范围:</span>
-            <select
-              className="select text-sm"
-              value={timeRange}
-              onChange={(e) => setTimeRange(e.target.value)}
-            >
-              {timeRangeOptions.map(option => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <TimeRangeSelector />
         </div>
         <div className="card-body">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div>
               <h4 className="text-sm font-medium text-gray-700 mb-3">CPU 使用率</h4>
-              <MetricChart hostId={id} type="cpu" height={200} />
+              <MetricChart
+                hostId={id}
+                type="cpu"
+                height={200}
+                moduleName="hostDetail:cpu"
+              />
             </div>
             <div>
               <h4 className="text-sm font-medium text-gray-700 mb-3">内存使用率</h4>
-              <MetricChart hostId={id} type="memory" height={200} />
+              <MetricChart
+                hostId={id}
+                type="memory"
+                height={200}
+                moduleName="hostDetail:memory"
+              />
             </div>
           </div>
 
           {latestMetrics?.disk && latestMetrics.disk.length > 0 && (
             <div className="mt-6">
               <h4 className="text-sm font-medium text-gray-700 mb-3">磁盘使用率</h4>
-              <MetricChart hostId={id} type="disk" height={200} />
+              <MetricChart
+                hostId={id}
+                type="disk"
+                height={200}
+                moduleName="hostDetail:disk"
+              />
 
               <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {latestMetrics.disk.map((disk, idx) => (

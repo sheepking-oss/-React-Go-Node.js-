@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
 import {
   LineChart,
   Line,
@@ -11,6 +11,7 @@ import {
   AreaChart,
   Legend,
 } from 'recharts';
+import { Loader2 } from 'lucide-react';
 import useStore from '../../store';
 import dayjs from 'dayjs';
 
@@ -21,8 +22,17 @@ function MetricChart({
   showGrid = true,
   showLegend = false,
   data,
+  moduleName,
 }) {
-  const { getHostMetrics } = useStore();
+  const {
+    getHostMetrics,
+    getTimeRangeBounds,
+    selectedTimeRange,
+    setDataLoading,
+    loading,
+  } = useStore();
+
+  const timeBounds = useMemo(() => getTimeRangeBounds(), [getTimeRangeBounds, selectedTimeRange]);
 
   const chartData = useMemo(() => {
     if (data) return data;
@@ -30,7 +40,14 @@ function MetricChart({
     const metrics = getHostMetrics(hostId);
     if (!metrics || metrics.length === 0) return [];
 
-    return metrics.slice(-30).map((m, index) => {
+    const filteredMetrics = metrics.filter(m => {
+      const ts = dayjs(m.timestamp).unix();
+      return ts >= timeBounds.startUnix && ts <= timeBounds.endUnix;
+    });
+
+    if (filteredMetrics.length === 0) return [];
+
+    return filteredMetrics.map((m, index) => {
       const time = dayjs(m.timestamp).format('HH:mm:ss');
 
       switch (type) {
@@ -63,7 +80,7 @@ function MetricChart({
           return { time, index };
       }
     });
-  }, [hostId, type, getHostMetrics, data]);
+  }, [hostId, type, getHostMetrics, data, timeBounds]);
 
   const chartConfig = useMemo(() => {
     switch (type) {
@@ -111,6 +128,15 @@ function MetricChart({
     }
   }, [type, chartData]);
 
+  useEffect(() => {
+    if (moduleName && loading) {
+      setDataLoading(moduleName, true);
+      return () => {
+        setDataLoading(moduleName, false);
+      };
+    }
+  }, [moduleName, loading, setDataLoading]);
+
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       return (
@@ -134,7 +160,14 @@ function MetricChart({
         style={{ height }}
         className="flex items-center justify-center bg-gray-50 rounded-lg"
       >
-        <p className="text-gray-400 text-sm">暂无数据</p>
+        {loading ? (
+          <div className="flex items-center gap-2 text-gray-400">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span className="text-sm">加载中...</span>
+          </div>
+        ) : (
+          <p className="text-gray-400 text-sm">暂无数据</p>
+        )}
       </div>
     );
   }
