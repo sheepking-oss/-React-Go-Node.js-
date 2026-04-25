@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -12,10 +12,20 @@ import {
 } from 'lucide-react';
 import useStore from '../../store';
 import MetricChart from '../../components/MetricChart';
+import TimeRangeSelector from '../../components/TimeRangeSelector';
 import HostCard from '../../components/HostCard';
 import AlertCard from '../../components/AlertCard';
 import StatCard from '../../components/StatCard';
 import clsx from 'clsx';
+
+const DATA_MODULES = [
+  'dashboard:cpu',
+  'dashboard:memory',
+  'dashboard:disk',
+  'dashboard:hosts',
+  'dashboard:alerts',
+  'dashboard:stats',
+];
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -26,12 +36,33 @@ function Dashboard() {
     alertCounts,
     selectedGroup,
     selectedService,
+    selectedTimeRange,
     setSelectedGroup,
     setSelectedService,
+    registerDataModules,
+    setDataLoading,
     hostGroups,
     services,
     getFilteredHosts,
+    getTimeRangeMinutes,
+    loading,
   } = useStore();
+
+  useEffect(() => {
+    registerDataModules(DATA_MODULES);
+  }, [registerDataModules]);
+
+  useEffect(() => {
+    if (loading) {
+      DATA_MODULES.forEach(m => setDataLoading(m, true));
+      const timer = setTimeout(() => {
+        setDataLoading('dashboard:stats', false);
+        setDataLoading('dashboard:hosts', false);
+        setDataLoading('dashboard:alerts', false);
+      }, 200);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, selectedTimeRange, setDataLoading]);
 
   const [selectedStatus, setSelectedStatus] = useState('all');
 
@@ -128,6 +159,7 @@ function Dashboard() {
             <Activity className="w-5 h-5 text-primary-600" />
             <h3 className="font-semibold text-gray-900">实时指标概览</h3>
           </div>
+          <TimeRangeSelector />
         </div>
         <div className="card-body">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -137,6 +169,7 @@ function Dashboard() {
                 type="cpu"
                 height={120}
                 showGrid={false}
+                moduleName="dashboard:cpu"
               />
             </div>
             <div>
@@ -145,6 +178,7 @@ function Dashboard() {
                 type="memory"
                 height={120}
                 showGrid={false}
+                moduleName="dashboard:memory"
               />
             </div>
             <div>
@@ -153,6 +187,7 @@ function Dashboard() {
                 type="disk"
                 height={120}
                 showGrid={false}
+                moduleName="dashboard:disk"
               />
             </div>
           </div>

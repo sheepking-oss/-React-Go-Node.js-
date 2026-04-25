@@ -51,13 +51,19 @@ function AlertCard({ alert, compact = false, onAcknowledge }) {
   };
 
   const statusConfig = {
-    active: { label: '活跃', color: 'text-red-600' },
-    resolved: { label: '已恢复', color: 'text-green-600' },
-    suppressed: { label: '已抑制', color: 'text-gray-600' },
+    active: { label: '活跃', color: 'text-red-600', isActive: true },
+    pending: { label: '等待中', color: 'text-yellow-600', isActive: true },
+    firing: { label: '触发', color: 'text-red-600', isActive: true },
+    ongoing: { label: '持续中', color: 'text-red-600', isActive: true },
+    resolving: { label: '恢复中', color: 'text-blue-600', isActive: true },
+    resolved: { label: '已恢复', color: 'text-green-600', isActive: false },
+    suppressed: { label: '已抑制', color: 'text-gray-600', isActive: false },
   };
 
   const config = levelConfig[alert.level] || levelConfig.info;
   const statusInfo = statusConfig[alert.status] || statusConfig.active;
+
+  const isActiveStatus = statusInfo.isActive;
 
   const handleAcknowledge = () => {
     socketService.emit('acknowledge_alert', {
@@ -77,7 +83,7 @@ function AlertCard({ alert, compact = false, onAcknowledge }) {
         'p-3 rounded-lg border transition-all',
         config.bg,
         config.border,
-        alert.status === 'resolved' && 'opacity-60'
+        !isActiveStatus && 'opacity-60'
       )}>
         <div className="flex items-start gap-2">
           <div className={clsx(
@@ -118,7 +124,7 @@ function AlertCard({ alert, compact = false, onAcknowledge }) {
       'card transition-all',
       config.bg,
       config.border,
-      alert.status === 'active' && alert.level === 'critical' && 'animate-pulse-slow'
+      isActiveStatus && alert.level === 'critical' && 'animate-pulse-slow'
     )}>
       <div className="p-4">
         <div className="flex items-start justify-between">
@@ -172,7 +178,7 @@ function AlertCard({ alert, compact = false, onAcknowledge }) {
                   onClick={() => setShowMenu(false)}
                 />
                 <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-lg shadow-lg border z-20 overflow-hidden">
-                  {!alert.acknowledged && alert.status === 'active' && (
+                  {!alert.acknowledged && isActiveStatus && (
                     <button
                       onClick={handleAcknowledge}
                       className="w-full px-4 py-2 text-left text-sm hover:bg-gray-50 flex items-center gap-2"
